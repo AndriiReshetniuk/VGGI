@@ -1,33 +1,53 @@
 <!DOCTYPE html>
-<html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-
-
-<title>PA#1</title>
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<title>PA#2</title>
 <style>
     body {
         background-color: #EEEEEE;
+    }
+    .control {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 8px;
+    }
+    .control label {
+        width: 110px;
+    }
+    .control input {
+        width: 360px;
     }
 </style>
 
 <script src="./Utils/trackball-rotator.js"></script>
 <script src="./Utils/m4.js"></script>
-<script src="./shader.gpu"></script>
+<script src="./MathUtils.js"></script>
+<script src="./shaders.js"></script>
 <script src="./Model.js"></script>
 <script src="./main.js"></script>
-
 </head>
 <body onload="init()">
 
-<h2>Surface of Revolution with Damping Circular Waves</h2>
+<h2>Surface of Revolution with Damping Circular Waves — Gouraud Lighting</h2>
 
-<p id="message">Drag your mouse on the surface to rotate it.<br>
-Yellow: U polylines (u = const, circles). Cyan: V polylines (v = const, radial profiles).<br>
-(On a touch screen, you can use your finger.)</p>
+<p id="message">Drag your mouse on the surface to rotate it.</p>
 
-
-<div id="canvas-holder">
-   <canvas width="600" height="600" id="webglcanvas" style="background-color:black"></canvas>
+<div class="control">
+    <label for="slider-u">U segments</label>
+    <input type="range" id="slider-u" min="4" max="200" step="1">
+    <span id="value-u"></span>
+</div>
+<div class="control">
+    <label for="slider-v">V segments</label>
+    <input type="range" id="slider-v" min="6" max="200" step="1">
+    <span id="value-v"></span>
 </div>
 
+<div id="canvas-holder">
+    <canvas width="600" height="600" id="webglcanvas" style="background-color:black"></canvas>
+</div>
 
-</body></html>
+</body>
+</html>
