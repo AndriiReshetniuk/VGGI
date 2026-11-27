@@ -6,6 +6,26 @@ const LIGHT_ORBIT = {
     speed: 1.0
 };
 
+const PIVOT_SPEED = {
+    u: 1.0,
+    v: 1.5,
+    angle: 60
+};
+
+const KEY_ACTIONS = {
+    KeyA: { u: -1 },
+    KeyD: { u: 1 },
+    KeyS: { v: -1 },
+    KeyW: { v: 1 },
+    KeyQ: { angle: -1 },
+    KeyE: { angle: 1 }
+};
+
+const pressedKeys = new Set();
+
+let pivot;
+let textureAngle = 0;
+let previousTime = null;
 let gl;
 let surface;
 let shProgram;
@@ -23,6 +43,9 @@ function ShaderProgram(name, program) {
     this.iModelViewMatrix = gl.getUniformLocation(program, "ModelViewMatrix");
     this.iProjectionMatrix = gl.getUniformLocation(program, "ProjectionMatrix");
     this.iLightPosition = gl.getUniformLocation(program, "lightPosition");
+    this.iTextureAngle = gl.getUniformLocation(program, "textureAngle");
+    this.iPivotTexCoord = gl.getUniformLocation(program, "pivotTexCoord");
+    this.iPivotPosition = gl.getUniformLocation(program, "pivotPosition");
     this.samplers = {
         diffuseMap: gl.getUniformLocation(program, "diffuseMap"),
         specularMap: gl.getUniformLocation(program, "specularMap"),
@@ -60,10 +83,61 @@ function draw() {
     gl.uniformMatrix4fv(shProgram.iModelViewMatrix, false, modelView);
     gl.uniform3fv(shProgram.iLightPosition, transformPoint(modelView, getLightPosition()));
 
+    gl.uniform1f(shProgram.iTextureAngle, degToRad(textureAngle));
+    gl.uniform2fv(shProgram.iPivotTexCoord, surface.TexCoord(pivot.u, pivot.v / (2 * Math.PI)));
+    gl.uniform3fv(shProgram.iPivotPosition, surface.PointOnMesh(pivot.u, pivot.v));
+
     surface.Draw(shProgram);
 }
 
+function showPivot() {
+    const degrees = pivot.v * 180 / Math.PI;
+    document.getElementById("value-pivot-u").textContent = pivot.u.toFixed(2);
+    document.getElementById("value-pivot-v").textContent =
+        pivot.v.toFixed(2) + " rad (" + degrees.toFixed(0) + "°)";
+    document.getElementById("value-angle").textContent = textureAngle.toFixed(1) + "°";
+}
+
+function resetPivot() {
+    pivot = { u: surface.params.U_MAX / 2, v: Math.PI };
+    textureAngle = 0;
+    showPivot();
+}
+
+function applyKeys(deltaTime) {
+    if (pressedKeys.size === 0) {
+        return;
+    }
+    for (const code of pressedKeys) {
+        const { u = 0, v = 0, angle = 0 } = KEY_ACTIONS[code];
+        pivot.u = clamp(pivot.u + u * PIVOT_SPEED.u * deltaTime, 0, surface.params.U_MAX);
+        pivot.v = clamp(pivot.v + v * PIVOT_SPEED.v * deltaTime, 0, 2 * Math.PI);
+        textureAngle = wrap(textureAngle + angle * PIVOT_SPEED.angle * deltaTime, 360);
+    }
+    showPivot();
+}
+
+function initKeyboard() {
+    window.addEventListener("keydown", event => {
+        if (event.ctrlKey || event.metaKey || event.altKey) {
+            return;
+        }
+        if (event.code === "KeyR") {
+            resetPivot();
+        }
+        else if (event.code in KEY_ACTIONS) {
+            pressedKeys.add(event.code);
+        }
+    });
+    window.addEventListener("keyup", event => pressedKeys.delete(event.code));
+    window.addEventListener("blur", () => pressedKeys.clear());
+    document.getElementById("button-reset").addEventListener("click", resetPivot);
+}
+
 function animate(time) {
+    const deltaTime = previousTime === null ? 0 : Math.min((time - previousTime) / 1000, 0.1);
+    previousTime = time;
+    applyKeys(deltaTime);
     lightAngle = LIGHT_ORBIT.speed * time / 1000;
     draw();
     requestAnimationFrame(animate);
@@ -160,8 +234,10 @@ function init() {
         return;
     }
 
+    resetPivot();
     spaceball = new TrackballRotator(canvas, draw, 0);
 
     initControls();
+    initKeyboard();
     requestAnimationFrame(animate);
 }

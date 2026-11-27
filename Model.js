@@ -137,15 +137,47 @@ function Model(gl, name, options) {
         ];
     };
 
+    this.TexCoord = function (u, s) {
+        const { U_MAX, textureRepeat } = this.params;
+        return [s * textureRepeat[0], (1 - u / U_MAX) * textureRepeat[1]];
+    };
+
+    this.PointOnMesh = function (u, v) {
+        const { Nu, Nv, U_MAX } = this.params;
+        const gridU = u / U_MAX * Nu;
+        const gridV = v / (2 * Math.PI) * Nv;
+        const i = Math.min(Math.floor(gridU), Nu - 1);
+        const j = Math.min(Math.floor(gridV), Nv - 1);
+        const x = gridU - i;
+        const y = gridV - j;
+
+        const corner = (di, dj) =>
+            this.SurfacePoint(U_MAX * (i + di) / Nu, 2 * Math.PI * ((j + dj) % Nv) / Nv);
+        const combine = (...terms) =>
+            terms.reduce((sum, [point, weight]) => Vec3.add(sum, Vec3.scale(point, weight)), [0, 0, 0]);
+
+        const a = corner(0, 0);
+        const b = corner(1, 0);
+        const c = corner(1, 1);
+        const d = corner(0, 1);
+
+        if (i === 0) {
+            return combine([a, 1 - x], [b, x * (1 - y)], [c, x * y]);
+        }
+        return x >= y
+            ? combine([a, 1 - x], [b, x - y], [c, y])
+            : combine([a, 1 - y], [c, x], [d, y - x]);
+    };
+
     this.GenerateMesh = function () {
-        const { Nu, Nv, U_MAX, textureRepeat } = this.params;
+        const { Nu, Nv, U_MAX } = this.params;
         const mesh = { positions: [], tangents: [], texCoords: [], weld: [], indices: [] };
 
         const addVertex = (u, v, s, weldId) => {
             const angle = 2 * Math.PI * v;
             mesh.positions.push(this.SurfacePoint(u, angle));
             mesh.tangents.push([-Math.sin(angle), Math.cos(angle), 0]);
-            mesh.texCoords.push([s * textureRepeat[0], (1 - u / U_MAX) * textureRepeat[1]]);
+            mesh.texCoords.push(this.TexCoord(u, s));
             mesh.weld.push(weldId);
         };
 

@@ -44,6 +44,18 @@ function transformPoint(m, p) {
     ];
 }
 
+function clamp(value, min, max) {
+    return Math.min(Math.max(value, min), max);
+}
+
+function wrap(value, period) {
+    return ((value % period) + period) % period;
+}
+
+function degToRad(degrees) {
+    return degrees * Math.PI / 180;
+}
+
 function isPowerOfTwo(value) {
     return (value & (value - 1)) === 0;
 }
