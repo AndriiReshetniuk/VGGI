@@ -18,9 +18,16 @@ function ShaderProgram(name, program) {
 
     this.iAttribVertex = gl.getAttribLocation(program, "vertex");
     this.iAttribNormal = gl.getAttribLocation(program, "normal");
+    this.iAttribTangent = gl.getAttribLocation(program, "tangent");
+    this.iAttribTexCoord = gl.getAttribLocation(program, "texCoord");
     this.iModelViewMatrix = gl.getUniformLocation(program, "ModelViewMatrix");
     this.iProjectionMatrix = gl.getUniformLocation(program, "ProjectionMatrix");
     this.iLightPosition = gl.getUniformLocation(program, "lightPosition");
+    this.samplers = {
+        diffuseMap: gl.getUniformLocation(program, "diffuseMap"),
+        specularMap: gl.getUniformLocation(program, "specularMap"),
+        normalMap: gl.getUniformLocation(program, "normalMap")
+    };
 
     this.Use = function () {
         gl.useProgram(this.prog);
@@ -87,13 +94,23 @@ function initControls() {
     showValues();
 }
 
+const textureStates = {};
+
+function showTextureStatus(url, state) {
+    textureStates[url] = state;
+    document.getElementById("texture-status").textContent = Object.entries(textureStates)
+        .map(([name, value]) => name + ": " + value)
+        .join(" | ");
+}
+
 function initGL() {
     const prog = createProgram(gl, vertexShaderSource, fragmentShaderSource);
 
-    shProgram = new ShaderProgram('Gouraud', prog);
+    shProgram = new ShaderProgram('NormalMapping', prog);
     shProgram.Use();
 
     surface = new Model(gl, 'Damping Circular Waves');
+    surface.LoadTextures(showTextureStatus);
 
     gl.enable(gl.DEPTH_TEST);
 }

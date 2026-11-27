@@ -3,34 +3,25 @@
 const vertexShaderSource = `
 attribute vec3 vertex;
 attribute vec3 normal;
+attribute vec3 tangent;
+attribute vec2 texCoord;
 
 uniform mat4 ModelViewMatrix;
 uniform mat4 ProjectionMatrix;
-uniform vec3 lightPosition;
 
-varying vec3 vColor;
-
-const vec3 ambientColor  = vec3(0.10, 0.07, 0.03);
-const vec3 diffuseColor  = vec3(0.85, 0.60, 0.15);
-const vec3 specularColor = vec3(0.70, 0.70, 0.70);
-const float shininess = 32.0;
+varying vec3 vPosition;
+varying vec3 vNormal;
+varying vec3 vTangent;
+varying vec2 vTexCoord;
 
 void main() {
     vec4 position = ModelViewMatrix * vec4(vertex, 1.0);
-    vec3 N = normalize((ModelViewMatrix * vec4(normal, 0.0)).xyz);
 
-    if (dot(N, -position.xyz) < 0.0) {
-        N = -N;
-    }
+    vPosition = position.xyz;
+    vNormal = (ModelViewMatrix * vec4(normal, 0.0)).xyz;
+    vTangent = (ModelViewMatrix * vec4(tangent, 0.0)).xyz;
+    vTexCoord = texCoord;
 
-    vec3 L = normalize(lightPosition - position.xyz);
-    vec3 V = vec3(0.0, 0.0, 1.0);
-    vec3 R = reflect(-L, N);
-
-    float lambert = max(dot(N, L), 0.0);
-    float specular = lambert > 0.0 ? pow(max(dot(R, V), 0.0), shininess) : 0.0;
-
-    vColor = ambientColor + diffuseColor * lambert + specularColor * specular;
     gl_Position = ProjectionMatrix * position;
 }`;
 
@@ -41,8 +32,45 @@ const fragmentShaderSource = `
    precision mediump float;
 #endif
 
-varying vec3 vColor;
+uniform vec3 lightPosition;
+uniform sampler2D diffuseMap;
+uniform sampler2D specularMap;
+uniform sampler2D normalMap;
+
+varying vec3 vPosition;
+varying vec3 vNormal;
+varying vec3 vTangent;
+varying vec2 vTexCoord;
+
+const vec3 ambientColor  = vec3(0.08, 0.08, 0.08);
+const vec3 diffuseColor  = vec3(0.90, 0.90, 0.90);
+const vec3 specularColor = vec3(0.80, 0.80, 0.80);
+const float shininess = 32.0;
 
 void main() {
-    gl_FragColor = vec4(vColor, 1.0);
+    vec3 N = normalize(vNormal);
+    vec3 T = normalize(vTangent - N * dot(N, vTangent));
+    vec3 B = cross(N, T);
+
+    float side = gl_FrontFacing ? 1.0 : -1.0;
+    mat3 TBN = mat3(T, B, N * side);
+
+    vec3 tangentNormal = texture2D(normalMap, vTexCoord).rgb * 2.0 - 1.0;
+    vec3 mappedNormal = normalize(TBN * tangentNormal);
+
+    vec3 L = normalize(lightPosition - vPosition);
+    vec3 V = vec3(0.0, 0.0, 1.0);
+    vec3 R = reflect(-L, mappedNormal);
+
+    float lambert = max(dot(mappedNormal, L), 0.0);
+    float highlight = lambert > 0.0 ? pow(max(dot(R, V), 0.0), shininess) : 0.0;
+
+    vec3 diffuseTexel = texture2D(diffuseMap, vTexCoord).rgb;
+    vec3 specularTexel = texture2D(specularMap, vTexCoord).rgb;
+
+    vec3 color = ambientColor
+               + diffuseColor * diffuseTexel * lambert
+               + specularColor * specularTexel * highlight;
+
+    gl_FragColor = vec4(color, 1.0);
 }`;
